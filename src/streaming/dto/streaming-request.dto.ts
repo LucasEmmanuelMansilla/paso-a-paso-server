@@ -13,5 +13,4 @@ export type StreamingActivityContext = {
 
 export class StreamingRequestDto {
   message!: string;
-  context?: StreamingActivityContext;
 }
