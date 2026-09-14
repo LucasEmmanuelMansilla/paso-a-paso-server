@@ -1,0 +1,23 @@
+import { Body, Controller, Post } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import type { AuthCredentials, AuthRefreshBody } from './auth.types';
+
+@Controller('auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('register')
+  register(@Body() body: AuthCredentials) {
+    return this.authService.register(body.email ?? '', body.password ?? '');
+  }
+
+  @Post('login')
+  login(@Body() body: AuthCredentials) {
+    return this.authService.login(body.email ?? '', body.password ?? '');
+  }
+
+  @Post('refresh')
+  refresh(@Body() body: AuthRefreshBody) {
+    return this.authService.refresh(body.refreshToken ?? '');
+  }
+}

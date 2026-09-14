@@ -1,4 +1,7 @@
-import { Body, Controller, Inject, Post, Res } from '@nestjs/common';
+import { Body, Controller, Inject, Post, Res, UseGuards } from '@nestjs/common';
+import { AuthGuard } from '../auth/auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
+import type { AuthUser } from '../auth/auth.types';
 import { StreamingRequestDto } from './dto/streaming-request.dto';
 import { StreamingService } from './streaming.service';
 
@@ -13,6 +16,7 @@ type StreamingHttpResponse = {
 };
 
 @Controller()
+@UseGuards(AuthGuard)
 export class StreamingController {
   constructor(
     @Inject(StreamingService)
@@ -21,10 +25,11 @@ export class StreamingController {
 
   @Post('streamingResponse')
   async streamingResponse(
+    @CurrentUser() user: AuthUser,
     @Body() body: StreamingRequestDto,
     @Res() res: StreamingHttpResponse,
   ): Promise<void> {
-    const message = body.message?.trim();
+    const message = body?.message?.trim();
     if (!message) {
       res.status(400).json({ error: 'message required' });
       return;
@@ -34,7 +39,8 @@ export class StreamingController {
     try {
       for await (const chunk of this.streamingService.streamText(
         message,
-        body.context,
+        user.id,
+        user.accessToken,
       )) {
         if (!started) {
           res.status(200);
