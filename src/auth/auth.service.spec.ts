@@ -112,4 +112,26 @@ describe('AuthService', () => {
     ).rejects.toThrow(/al menos 10 caracteres|común|letra/);
     expect(authClient.auth.signUp).not.toHaveBeenCalled();
   });
+
+  it('pide a Supabase que el correo abra el deeplink de la app', async () => {
+    const pair = pkce();
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({
+      ok: true,
+      text: async () => '',
+    } as Response);
+    authClient.auth.signUp.mockResolvedValue({
+      data: { session: null, user: user() },
+      error: null,
+    });
+
+    await expect(
+      service.register('ana@example.com', 'Caminar2026!', pair.challenge, 'S256', 'test-4'),
+    ).resolves.toEqual({ ok: true });
+    expect(authClient.auth.signUp).toHaveBeenCalledWith({
+      email: 'ana@example.com',
+      password: 'Caminar2026!',
+      options: { emailRedirectTo: 'com.saludapp://auth/callback' },
+    });
+    fetchSpy.mockRestore();
+  });
 });

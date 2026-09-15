@@ -1,4 +1,12 @@
-import { BadRequestException, Body, Controller, Post, Req } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Req,
+} from '@nestjs/common';
 import { AuthService } from './auth.service';
 import type {
   AuthCredentials,
@@ -23,6 +31,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @HttpCode(HttpStatus.OK)
   register(@Body() body: AuthCredentials, @Req() request: RequestLike) {
     return this.authService.register(
       body.email ?? '',

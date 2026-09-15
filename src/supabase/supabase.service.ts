@@ -35,7 +35,12 @@ export class SupabaseService {
 
   private clientOptions() {
     return {
-      auth: { persistSession: false, autoRefreshToken: false },
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        // Implicit so the confirmation email returns tokens in the app deeplink.
+        flowType: 'implicit',
+      },
       realtime: { transport: ws as unknown as WebSocketLikeConstructor },
     };
   }
