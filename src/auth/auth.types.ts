@@ -21,6 +21,10 @@ export type AuthCodeResponse = {
   tokenType: 'authorization_code';
 };
 
+export type AuthOkResponse = {
+  ok: true;
+};
+
 export type AuthCredentials = {
   email?: string;
   password?: string;

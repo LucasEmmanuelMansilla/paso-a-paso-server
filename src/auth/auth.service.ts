@@ -9,6 +9,7 @@ import { SupabaseService } from '../supabase/supabase.service';
 import { AuthorizationCodeStore } from './authorization-codes';
 import type {
   AuthCodeResponse,
+  AuthOkResponse,
   AuthSessionResponse,
 } from './auth.types';
 import { isValidCodeChallenge, verifyS256 } from './pkce';
@@ -21,6 +22,11 @@ import { AuthRateLimiter } from './rate-limit';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LOGIN_WINDOW_MS = 15 * 60_000;
 const REGISTER_WINDOW_MS = 60 * 60_000;
+export const DEFAULT_AUTH_REDIRECT_URL = 'com.saludapp://auth/callback';
+
+export function authRedirectUrl(env: NodeJS.ProcessEnv = process.env): string {
+  return env.AUTH_REDIRECT_URL?.trim() || DEFAULT_AUTH_REDIRECT_URL;
+}
 
 @Injectable()
 export class AuthService {
@@ -36,7 +42,7 @@ export class AuthService {
     codeChallenge: string,
     codeChallengeMethod: string,
     clientKey: string,
-  ): Promise<AuthCodeResponse> {
+  ): Promise<AuthCodeResponse | AuthOkResponse> {
     const credentials = this.normalizeCredentials(email, password);
     this.assertPkce(codeChallenge, codeChallengeMethod);
     this.rateLimiter.hit(`register:${clientKey}`, 5, REGISTER_WINDOW_MS);
@@ -70,6 +76,9 @@ export class AuthService {
     const signedUp = await auth.auth.signUp({
       email: credentials.email,
       password: credentials.password,
+      options: {
+        emailRedirectTo: authRedirectUrl(),
+      },
     });
     if (signedUp.error) {
       if (this.isAlreadyRegistered(signedUp.error.message)) {
@@ -78,9 +87,7 @@ export class AuthService {
       throw new BadRequestException(signedUp.error.message);
     }
     if (!signedUp.data.session || !signedUp.data.user) {
-      throw new BadRequestException(
-        'Revisa tu correo para confirmar la cuenta antes de entrar',
-      );
+      return { ok: true };
     }
     return this.issueCode(signedUp.data.session, signedUp.data.user, codeChallenge);
   }
@@ -109,10 +116,10 @@ export class AuthService {
   exchangeCode(code: string, codeVerifier: string): AuthSessionResponse {
     const pending = this.codes.consume(code.trim());
     if (!pending) {
-      throw new UnauthorizedException('código de autorización inválido');
+      throw new UnauthorizedException('Ha ocurrido un error. Intenta nuevamente.');
     }
     if (!verifyS256(codeVerifier, pending.codeChallenge)) {
-      throw new UnauthorizedException('verificación PKCE fallida');
+      throw new UnauthorizedException('Ha ocurrido un error. Intenta nuevamente.');
     }
     return pending.session;
   }
@@ -120,18 +127,18 @@ export class AuthService {
   async refresh(refreshToken: string): Promise<AuthSessionResponse> {
     const token = refreshToken?.trim();
     if (!token) {
-      throw new BadRequestException('refreshToken requerido');
+      throw new BadRequestException('Ha ocurrido un error. Intenta nuevamente.');
     }
     const { data, error } = await this.supabase.authClient().auth.refreshSession({
       refresh_token: token,
     });
     if (error || !data.session || !data.user) {
-      throw new UnauthorizedException('sesión inválida');
+      throw new UnauthorizedException('Ha ocurrido un error. Intenta nuevamente.');
     }
     return this.toSession(data.session, data.user);
   }
 
-  async logout(refreshToken: string): Promise<{ ok: true }> {
+  async logout(refreshToken: string): Promise<AuthOkResponse> {
     const token = refreshToken?.trim();
     if (!token) {
       return { ok: true };

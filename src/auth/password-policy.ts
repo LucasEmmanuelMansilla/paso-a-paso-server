@@ -95,7 +95,7 @@ const ISSUE_MESSAGES: Record<PasswordIssue, string> = {
   maxLength: `La contraseña no puede superar ${MAX_PASSWORD_LENGTH} caracteres`,
   letter: 'Incluye al menos una letra',
   number: 'Incluye al menos un número',
-  common: 'Esa contraseña es demasiado común. Elige otra más difícil de adivinar',
+  common: 'Tu contraseña es demasiado débil. Elige otra más segura.',
   repeat: 'No uses el mismo carácter repetido',
   sequence: 'Evita secuencias fáciles como 123456 o qwerty',
   email: 'La contraseña no puede parecerse a tu correo',
@@ -163,7 +163,7 @@ export async function assertNotPwned(password: string): Promise<void> {
     });
     if (leaked) {
       throw new BadRequestException(
-        'Esa contraseña aparece en filtraciones públicas. Elige otra',
+        'Tu contraseña contiene datos personales como nombre, email, teléfono, etc. Elige otra.',
       );
     }
   } catch (error) {
