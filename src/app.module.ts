@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { ActivityModule } from './activity/activity.module';
+import { AgentModule } from './agent/agent.module';
 import { AuthModule } from './auth/auth.module';
 import { StreamingModule } from './streaming/streaming.module';
 import { SupabaseModule } from './supabase/supabase.module';
@@ -12,6 +13,7 @@ import { SupabaseModule } from './supabase/supabase.module';
     AuthModule,
     ActivityModule,
     StreamingModule,
+    AgentModule,
   ],
 })
 export class AppModule {}
