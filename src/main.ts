@@ -10,7 +10,9 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
     maxAge: 600,
   });
-  const http = app.getHttpAdapter().getInstance() as { disable?: (name: string) => void };
+  const http = app.getHttpAdapter().getInstance() as {
+    disable?: (name: string) => void;
+  };
   http.disable?.('x-powered-by');
   const port = Number(process.env.PORT ?? 3000);
 
@@ -18,4 +20,4 @@ async function bootstrap() {
   console.log(`Servidor NestJS escuchando en http://0.0.0.0:${port}`);
 }
 
-bootstrap();
+void bootstrap();
