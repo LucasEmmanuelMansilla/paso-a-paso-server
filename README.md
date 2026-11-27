@@ -1,98 +1,76 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# paso-a-paso-server
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Servidor NestJS de Paso a Paso. Su función principal es el **asistente que
+conversa antes de pausar el bloqueo** (módulo `src/pause-chat`), especificado
+en el repositorio de la app: `docs/features/agent/SPEC.md`, `PLAN.md` y
+`TASKS.md`.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Asistente antes de pausar (`/pause-chat`)
 
-## Description
+- **Sin cuentas.** Cada petición trae el id aleatorio de la instalación, que
+  genera el teléfono. Las rutas no usan `AuthGuard`.
+- **Modelo:** `claude-opus-5-5`, con salida estructurada (`reply`, `urgent`,
+  `suggestion`), effort `low` y `fallbacks: "default"`.
+- **Qué guarda:** mensajes y resultado de cada conversación, en Supabase. El
+  contexto (pasos, minutos, apps, horario) se usa para responder y no se
+  guarda.
+- **Límites:**
+  - 3 mensajes de la persona por conversación;
+  - 500 caracteres por mensaje;
+  - 20 turnos por hora y por instalación;
+  - 120 turnos por hora y por IP (guardada como hash).
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+| Ruta | Cuerpo | Respuesta |
+| --- | --- | --- |
+| `POST /pause-chat/turn` | `{ installationId, conversationId, origin, text, context }` | `200 { messageId, reply, urgent, suggestion }`, `400`, `404`, `409` (conversación cerrada), `429`, `503` (agente no disponible) |
+| `POST /pause-chat/outcome` | `{ installationId, conversationId, outcome }` | `204` o `404` |
+| `POST /pause-chat/report` | `{ installationId, messageId }` | `204` o `404` |
+| `DELETE /pause-chat/conversations` | `{ installationId }` | `200 { deleted }` |
 
-## Project setup
+`context` lleva exactamente `balanceMinutes`, `stepsToday`,
+`stepsForNextMinutes`, `blockedApps` y `schedule`. Cualquier otra clave se
+rechaza con 400.
 
-```bash
-$ npm install
-```
+## Puesta en marcha
 
-## Compile and run the project
+1. `npm install`.
+2. Copia `.env.example` a `.env` y completa:
+   - `ANTHROPIC_API_KEY`;
+   - `SUPABASE_URL`;
+   - `SUPABASE_SERVICE_ROLE_KEY`, obligatoria, porque las tablas del
+     asistente no se exponen a `anon` ni a `authenticated`.
+3. Aplica las migraciones de `supabase/migrations/`. Para el asistente basta
+   con `20261126120000_create_pause_chat.sql`, con `supabase db push` o desde
+   el SQL Editor.
+4. `npm run start:dev`, que escucha en `PORT`, 3000 por defecto.
 
-```bash
-# development
-$ npm run start
+Para probarlo con la app en modo debug, conecta el teléfono o el emulador y
+ejecuta `adb reverse tcp:3000 tcp:3000`. La app llama a
+`http://localhost:3000/pause-chat/*`.
 
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
-
-```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+Prueba rápida con curl:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+curl -X POST http://localhost:3000/pause-chat/turn \
+  -H 'content-type: application/json' \
+  -d '{"installationId":"0f8fad5b-d9cb-469f-a165-70867728950e","conversationId":"16fd2706-8baf-433b-82eb-8c7fada847da","origin":"home","text":"Quiero ver Instagram","context":{"balanceMinutes":5,"stepsToday":3000,"stepsForNextMinutes":120,"blockedApps":["Instagram"],"schedule":"Todos los días"}}'
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Comprobaciones
 
-## Resources
+```bash
+npx jest                          # tests unitarios y de rutas
+npx tsc --noEmit -p tsconfig.json
+npx eslint "src/pause-chat/**/*.ts"
+npx nest build
+```
 
-Check out a few resources that may come in handy when working with NestJS:
+## Historial
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Las versiones anteriores tenían cuentas (`auth`), subida de actividad
+(`activity`), chat libre (`streaming`) y un agente de intervención (`agent`).
+Se quitaron porque la app ya no tiene cuentas (commit `0f77abb` de
+paso-a-paso) y porque la spec del asistente excluye otros usos del chat. Sus
+migraciones (`user_activity`, `intervention_logs`) quedan como historial de la
+base. Si esas tablas ya existen en tu proyecto de Supabase, puedes borrarlas a
+mano cuando ya no necesites los datos.
